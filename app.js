@@ -252,16 +252,21 @@ function initFlipbook() {
         }
     });
 
-    // Zoom
+   // Zoom controls
 
-    zoom.addEventListener('click', () => {
+let isZoomed = false;
 
-        stage.classList.toggle('zoomed');
+zoom.addEventListener('click', (event) => {
 
-        zoom.textContent =
-            stage.classList.contains('zoomed')
-                ? 'Reset zoom'
-                : 'Zoom';
+    event.preventDefault();
+
+    isZoomed = !isZoomed;
+
+    stage.classList.toggle('zoomed', isZoomed);
+
+    zoom.textContent = isZoomed
+        ? 'Reset zoom'
+        : 'Zoom';
     });
 
     // Fullscreen
