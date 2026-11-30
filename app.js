@@ -12,8 +12,7 @@ const el = (tag, text, cls) => {
 };
 
 function enlarge(src) {
-    $('large').src = src;
-    $('viewer').showModal();
+    openHD(src);
 }
 
 // Selected works and project galleries
@@ -107,226 +106,103 @@ $('year').textContent = new Date().getFullYear();
 
 
 
-// Realistic portfolio flipbook
+// High-resolution image viewer, independent of the flipbook renderer.
+let hdIndex = null;
+const totalPages = 24;
+function resizeHD() {
+    const img = $('large');
+    const value = $('hdzoom').value;
+    img.style.width = value === 'native' ? (img.naturalWidth || 1) + 'px' : value + '%';
+}
+function openHD(src, index = null) {
+    hdIndex = index;
+    $('hdzoom').value = '100';
+    $('large').src = src;
+    $('hdcounter').textContent = index === null ? 'Drawing detail' : `Page ${index + 1} / ${totalPages}`;
+    $('hdprev').disabled = index === null || index === 0;
+    $('hdnext').disabled = index === null || index === totalPages - 1;
+    if (!$('viewer').open) $('viewer').showModal();
+    resizeHD();
+    $('hdscroll').scrollTo(0, 0);
+}
+$('hdzoom').onchange = resizeHD;
+$('large').onload = resizeHD;
+$('hdprev').onclick = () => { if (hdIndex > 0) openHD(asset(hdIndex), hdIndex - 1); };
+$('hdnext').onclick = () => { if (hdIndex !== null && hdIndex < totalPages - 1) openHD(asset(hdIndex + 2), hdIndex + 1); };
 
-function initFlipbook() {
-
-    const status = document.getElementById('bookstatus');
-    const container = document.getElementById('flipbook');
-    const reader = document.getElementById('reader');
-    const stage = document.getElementById('bookstage');
-
-    const prev = document.getElementById('prev');
-    const next = document.getElementById('next');
-    const counter = document.getElementById('counter');
-    const jump = document.getElementById('jump');
-    const zoom = document.getElementById('zoom');
-    const full = document.getElementById('full');
-
-    if (!window.St || !window.St.PageFlip) {
-        if (status) {
-            status.hidden = false;
-            status.textContent = 'Flipbook library failed to load.';
-        }
-        return;
-    }
-
-    const book = new window.St.PageFlip(container, {
-
-        width: 1000,
-        height: 707,
-
-        size: 'stretch',
-
-        minWidth: 250,
-        maxWidth: 1200,
-
-        minHeight: 175,
-        maxHeight: 850,
-
-        drawShadow: true,
-        maxShadowOpacity: 0.45,
-
-        flippingTime: 900,
-
-        showCover: true,
-        usePortrait: true,
-        autoSize: true,
-
-        mobileScrollSupport: true,
-        swipeDistance: 30,
-
-        useMouseEvents: true,
-        showPageCorners: true,
-        disableFlipByClick: false
+async function initFlipbook() {
+    const status = $('bookstatus'), container = $('flipbook'), reader = $('reader');
+    const stage = $('bookstage'), size = $('booksize');
+    const prev = $('prev'), next = $('next'), jump = $('jump');
+    if (!window.St?.PageFlip) throw new Error('Flipbook library failed to load. Refresh or open the PDF.');
+    const first = new Image();
+    first.src = asset(1);
+    await first.decode();
+    const ratio = first.naturalHeight / first.naturalWidth;
+    const book = new St.PageFlip(container, {
+        width: 1000, height: Math.round(1000 * ratio), size: 'stretch',
+        minWidth: 140, maxWidth: 6000, minHeight: Math.round(140 * ratio), maxHeight: Math.round(6000 * ratio),
+        drawShadow: true, maxShadowOpacity: .45, flippingTime: 900,
+        showCover: true, usePortrait: true, autoSize: false,
+        mobileScrollSupport: false, useMouseEvents: true, showPageCorners: true
     });
-
     window.portfolioFlipbook = book;
-
-    const images = Array.from(
-        { length: portfolio.pages },
-        (_, i) => asset(i + 1)
-    );
-
-    function updateCounter() {
-
-        const current = book.getCurrentPageIndex() + 1;
-        const total = book.getPageCount();
-
-        counter.textContent = current + ' / ' + total;
-
-        jump.value = current;
-        jump.max = total;
-
-        prev.disabled = current <= 1;
-        next.disabled = current >= total;
+    const pages = Array.from({length: totalPages}, (_, i) => {
+        const page = el('div', null, 'portfolio-page');
+        const img = new Image();
+        img.src = asset(i + 1); img.alt = `Portfolio page ${i + 1}`;
+        img.draggable = false; img.decoding = 'async';
+        img.onerror = () => { page.dataset.error = `Page ${i + 1} could not load`; };
+        page.append(img); container.append(page); return page;
+    });
+    function sync() {
+        const i = book.getCurrentPageIndex(), count = book.getPageCount();
+        $('counter').textContent = `${i + 1} / ${count}`;
+        jump.value = i + 1; jump.max = count;
+        prev.disabled = i === 0; next.disabled = i >= count - 1;
     }
-
-    // Register events before loading pages
-
-    book.on('init', () => {
-        if (status) status.hidden = true;
-        updateCounter();
-    });
-
-    book.on('flip', event => {
-
-        const current = Number(event.data) + 1;
-
-        counter.textContent =
-            current + ' / ' + book.getPageCount();
-
-        jump.value = current;
-
-        updateCounter();
-    });
-
-    book.on('changeState', event => {
-        if (event.data === 'read') {
-            updateCounter();
-        }
-    });
-
-    book.on('changeOrientation', () => {
-        updateCounter();
-    });
-
-    book.loadFromImages(images);
-
-    // Previous page
-
-    prev.addEventListener('click', event => {
-        event.preventDefault();
-        book.flipPrev('bottom');
-    });
-
-    // Next page
-
-    next.addEventListener('click', event => {
-        event.preventDefault();
-        book.flipNext('bottom');
-    });
-
-    // Jump to page
-
-    function goToPage() {
-
-        const page = Math.max(
-            1,
-            Math.min(
-                book.getPageCount(),
-                Math.floor(Number(jump.value) || 1)
-            )
-        );
-
-        book.turnToPage(page - 1);
-        updateCounter();
+    function layout() {
+        const factor = Number($('zoom').value) / 100;
+        const base = stage.clientWidth;
+        const single = base < 600;
+        const width = Math.max(280, Math.floor(base * factor));
+        size.style.width = width + 'px';
+        size.style.height = Math.ceil(width * ratio / (single ? 1 : 2)) + 'px';
+        container.style.width = '100%'; container.style.height = '100%';
+        stage.classList.toggle('zoomed', factor > 1);
     }
-
-    jump.addEventListener('change', goToPage);
-
-    jump.addEventListener('keydown', event => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            goToPage();
-        }
+    layout();
+    book.on('init', () => { status.hidden = true; sync(); });
+    book.on('flip', sync);
+    book.on('changeOrientation', sync);
+    book.on('changeState', e => { if (e.data === 'read') sync(); });
+    book.loadFromHTML(pages);
+    prev.onclick = () => book.flipPrev('bottom');
+    next.onclick = () => book.flipNext('bottom');
+    function go() { book.turnToPage(Math.max(0, Math.min(totalPages - 1, Math.floor(Number(jump.value) || 1) - 1))); sync(); }
+    jump.onchange = go;
+    jump.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    function relayout() { layout(); requestAnimationFrame(() => { book.update(); sync(); }); }
+    $('zoom').onchange = relayout;
+    window.addEventListener('resize', relayout);
+    $('hdpage').onclick = async () => {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        const i = book.getCurrentPageIndex(); openHD(asset(i + 1), i);
+    };
+    container.addEventListener('dblclick', async e => {
+        const page = e.target.closest('.portfolio-page');
+        const i = page ? pages.indexOf(page) : -1;
+        const index = i < 0 ? book.getCurrentPageIndex() : i;
+        if (document.fullscreenElement) await document.exitFullscreen();
+        openHD(asset(index + 1), index);
     });
-
-   // Zoom controls
-
-let isZoomed = false;
-
-zoom.addEventListener('click', (event) => {
-
-    event.preventDefault();
-
-    isZoomed = !isZoomed;
-
-    stage.classList.toggle('zoomed', isZoomed);
-
-    zoom.textContent = isZoomed
-        ? 'Reset zoom'
-        : 'Zoom';
-    });
-
-    // Fullscreen
-
-    full.addEventListener('click', async () => {
-
-        try {
-
-            if (document.fullscreenElement) {
-                await document.exitFullscreen();
-            } else {
-                await reader.requestFullscreen();
-            }
-
-        } catch (error) {
-            console.error(error);
-        }
-    });
-
-    document.addEventListener('fullscreenchange', () => {
-
-        full.textContent = document.fullscreenElement
-            ? 'Exit full screen'
-            : 'Full screen';
-
-        requestAnimationFrame(() => book.update());
-    });
-
-    // Keyboard navigation
-
+    $('full').onclick = async () => {
+        try { if (document.fullscreenElement) await document.exitFullscreen(); else await reader.requestFullscreen(); }
+        catch (e) { console.error(e); }
+    };
+    document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; relayout(); });
     reader.tabIndex = 0;
-
-    reader.addEventListener('keydown', event => {
-
-        if (event.target.tagName === 'INPUT') return;
-
-        if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            book.flipNext();
-        }
-
-        if (event.key === 'ArrowLeft') {
-            event.preventDefault();
-            book.flipPrev();
-        }
-    });
-
-    updateCounter();
+    reader.onkeydown = e => { if (['INPUT','SELECT','BUTTON'].includes(e.target.tagName)) return; if (e.key === 'ArrowRight') { e.preventDefault(); book.flipNext(); } if (e.key === 'ArrowLeft') { e.preventDefault(); book.flipPrev(); } };
+    sync();
 }
-
-try {
-    initFlipbook();
-} catch (error) {
-
-    console.error('Flipbook error:', error);
-
-    const status = document.getElementById('bookstatus');
-
-    if (status) {
-        status.hidden = false;
-        status.textContent = error.message;
-    }
-}
+initFlipbook().catch(error => { console.error(error); $('bookstatus').hidden = false; $('bookstatus').textContent = error.message; });

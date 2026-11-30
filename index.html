@@ -8,10 +8,10 @@
 <meta name="author" content="Ved Agrawal">
 <meta name="robots" content="index, follow">
 <title>Ved Agrawal | Architecture Portfolio</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=hd1">
 <script defer src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
-<script defer src="content.js?v=3"></script>
-<script defer src="app.js?v=3"></script>
+<script defer src="content.js?v=hd1"></script>
+<script defer src="app.js?v=hd1"></script>
 </head>
 
 <body>
@@ -78,7 +78,7 @@
     <div class="reader" id="reader">
 
         <div class="bookstage" id="bookstage">
-            <div id="flipbook"></div>
+            <div id="booksize"><div id="flipbook"></div></div>
 <p id="bookstatus" role="status">Loading portfolio…</p>
         </div>
 
@@ -88,13 +88,15 @@
                 ←
             </button>
 
-            <span id="counter">1 / 23</span>
+            <span id="counter">1 / 24</span>
 
             <button id="next" aria-label="Next page">
                 →
             </button>
 
-            <button id="zoom">Zoom</button>
+            <label for="zoom">Zoom</label>
+            <select id="zoom" aria-label="Flipbook zoom"><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option><option value="250">250%</option><option value="300">300%</option></select>
+            <button id="hdpage">View page in HD</button>
 
             <button id="full">Full screen</button>
 
@@ -103,7 +105,7 @@
         <label class="jump">
             Go to page
             <input id="jump" type="number"
-                   min="1" max="23" value="1">
+                   min="1" max="24" value="1">
         </label>
 
     </div>
@@ -176,7 +178,8 @@
 
 <dialog id="viewer">
     <button class="close" aria-label="Close">×</button>
-    <img id="large" alt="Enlarged portfolio drawing">
+    <div class="viewer-tools"><button id="hdprev">←</button><span id="hdcounter"></span><button id="hdnext">→</button><label>Detail zoom <select id="hdzoom"><option value="100">Fit</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option><option value="native">Original pixels</option></select></label></div>
+    <div id="hdscroll"><img id="large" alt="Enlarged portfolio drawing"></div>
 </dialog>
 
 </body>
